@@ -1,60 +1,70 @@
 #!/usr/bin/env python3
-"""Late excuse entry: one funny line, at most 200 chars.
+"""Doorway negotiation log for the funniest late excuse.
 
-Reads entry.txt beside this script, validates it against the bounty gate,
-and writes it to /output/entry.txt.
+A spiderweb, its architect, and five minutes of diplomacy.  The
+excuse waits in entry.txt; this script verifies the apology is
+one line under the 200 character gate, then files it to
+/output/entry.txt for the judge.
 """
 
 import os
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SRC = HERE / "entry.txt"
-OUT = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")) / "entry.txt"
-LIMIT = 200
+DOORWAY = Path(__file__).resolve().parent
+APOLOGY_NOTE = DOORWAY / "entry.txt"
+FRONT_DESK = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+FILED_EXCUSE = FRONT_DESK / "entry.txt"
+GATE_CHARS = 200
+SCENE_PROPS = ("spiderweb", "doorway", "architect", "apologizing")
 
 
-def load() -> str:
-    raw = SRC.read_bytes()
-    if raw.startswith(b"\xef\xbb\xbf"):
-        raise SystemExit("entry.txt must not start with a UTF-8 BOM")
-    if raw.endswith((b"\n", b"\r")):
-        raise SystemExit("entry.txt must not end with a newline")
-    return raw.decode("utf-8")
+def collect_note() -> str:
+    paper = APOLOGY_NOTE.read_bytes()
+    if paper[:3] == b"\xef\xbb\xbf":
+        raise SystemExit("the apology note starts with a BOM smudge")
+    if paper[-1:] in (b"\n", b"\r"):
+        raise SystemExit("the apology note trails off with a newline")
+    return paper.decode("utf-8")
 
 
-def validate(line: str) -> list[str]:
-    bad = []
-    if "\n" in line or "\r" in line:
-        bad.append("must be a single line")
-    if line != line.strip() or "  " in line:
-        bad.append("no leading, trailing or double spaces")
-    if not 1 <= len(line) <= LIMIT:
-        bad.append(f"must be 1-{LIMIT} chars, got {len(line)}")
-    low = line.lower()
-    if "late" not in low:
-        bad.append("the excuse must admit being late")
-    if "spiderweb" not in low:
-        bad.append("the excuse must name its culprit")
-    return bad
+def cross_examine(excuse: str) -> list[str]:
+    holes = []
+    if "\n" in excuse or "\t" in excuse:
+        holes.append("one excuse, one line, no tab-shaped detours")
+    if excuse != excuse.strip() or "  " in excuse:
+        holes.append("sloppy spacing undermines the apology")
+    if len(excuse) > GATE_CHARS:
+        holes.append(f"{len(excuse)} chars; the gate stops at {GATE_CHARS}")
+    if not excuse.startswith("Sorry"):
+        holes.append("a late excuse opens with an actual sorry")
+    if "late" not in excuse.lower():
+        holes.append("the excuse never admits to being late")
+    lowered = excuse.lower()
+    if "five minutes" not in lowered:
+        holes.append("the diplomacy needs its five minute duration")
+    for prop in SCENE_PROPS:
+        if prop not in lowered:
+            holes.append(f"the doorway scene lost its {prop}")
+    return holes
 
 
-def report(line: str) -> None:
-    print(f"excuse ok: {len(line)}/{LIMIT} chars, {len(line.split())} words")
+def stamp_arrival(excuse: str) -> None:
+    print(f"excuse accepted for review: {len(excuse)}/{GATE_CHARS} chars, "
+          f"{len(excuse.split())} words, spider unharmed")
 
 
 def main() -> int:
-    line = load()
-    problems = validate(line)
-    if problems:
-        for problem in problems:
-            print(f"invalid: {problem}", file=sys.stderr)
+    excuse = collect_note()
+    holes = cross_examine(excuse)
+    if holes:
+        for hole in holes:
+            print(f"excuse rejected: {hole}", file=sys.stderr)
         return 1
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(line, encoding="utf-8")
-    report(line)
-    print(f"wrote {len(line)} chars to {OUT}")
+    FRONT_DESK.mkdir(parents=True, exist_ok=True)
+    FILED_EXCUSE.write_text(excuse, encoding="utf-8")
+    stamp_arrival(excuse)
+    print(f"excuse filed at {FILED_EXCUSE}")
     return 0
 
 
